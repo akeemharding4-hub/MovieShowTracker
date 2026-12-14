@@ -1,59 +1,60 @@
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class MoviePickerTest {
 
-    public static void main(String[] args) {
-        testHashMapStorageAndLookup();
-        testKeywordTreePrefixAndPhraseSearch();
-        testTreeRebuildAfterDeletion();
-        testSortingAndTieBreakers();
-        testWizardFilteringAndEmptyMatch();
+    private Map<String, MoviePicker.Movie> map;
+    private TreeMap<String, Set<String>> tree;
 
-        System.out.println("ALL TESTS PASSED!");
+    @BeforeEach
+    void setUp() {
+        map = new HashMap<>();
+        tree = new TreeMap<>();
     }
 
-    static void testHashMapStorageAndLookup() {
-        Map<String, MoviePicker.Movie> map = new HashMap<>();
+    @Test
+    void testHashMapStorageAndLookup() {
         MoviePicker.Movie m = new MoviePicker.Movie(
                 "Inception", "Sci-Fi", "Thoughtful / Deep", "Summer Blockbuster", 2010, 9, "Dream heist");
         map.put(m.title.toLowerCase(Locale.ROOT), m);
 
-        assert map.containsKey("inception") : "Expected lowercase key 'inception'";
-        assert map.get("inception").year == 2010 : "Expected year 2010";
-        assert map.get("nonexistent") == null : "Expected null for missing movie";
-        System.out.println("[PASS] HashMap CRUD & lookup");
+        assertTrue(map.containsKey("inception"), "Expected lowercase key 'inception'");
+        assertNotNull(map.get("inception"));
+        assertEquals(2010, map.get("inception").year, "Expected year 2010");
+        assertEquals("Inception", map.get("inception").title, "Display title should preserve capitalization");
+        assertNull(map.get("nonexistent"), "Expected null for missing movie");
     }
 
-    static void testKeywordTreePrefixAndPhraseSearch() {
-        TreeMap<String, Set<String>> tree = new TreeMap<>();
+    @Test
+    void testKeywordTreePrefixAndPhraseSearch() {
         indexHelper(tree, "Elf", "Comedy", "Lighthearted / Laugh", "Christmas / Holiday", "Buddy the elf visits New York");
         indexHelper(tree, "Superbad", "Comedy", "Lighthearted / Laugh", "Summer Blockbuster", "High school best friends");
-        indexHelper(tree, "10 Things I Hate About You", "Rom-Com", "Romantic / Cozy", "Any Time of Year", "Classic high school romantic comedy");
-
+        indexHelper(tree, "10 Things I Hate About You", "Rom-Com", "Romantic / Cozy", "Any Time of Year", "High school romantic comedy");
         // 1. Prefix search ("christ" -> "christmas")
         Set<String> holidayMatches = prefixSearch(tree, "christ");
-        assert holidayMatches.size() == 1 && holidayMatches.contains("elf") : "Prefix search failed for 'christ'";
+        assertEquals(1, holidayMatches.size(), "Prefix search should match 1 movie for 'christ'");
+        assertTrue(holidayMatches.contains("elf"), "Prefix search failed for 'christ'");
 
         // 2. Multi-word phrase search ("high school")
         Set<String> schoolMatches = prefixSearch(tree, "high school");
-        assert schoolMatches.contains("superbad") && schoolMatches.contains("10 things i hate about you")
-                : "Phrase search failed for 'high school'";
+        assertTrue(schoolMatches.contains("superbad"), "Phrase search should match 'superbad'");
+        assertTrue(schoolMatches.contains("10 things i hate about you"), "Phrase search should match '10 things i hate about you'");
 
         // 3. Missing keyword
-        assert prefixSearch(tree, "vampire").isEmpty() : "Expected empty set for missing keyword";
-        System.out.println("[PASS] Red-Black Tree (TreeMap) keyword & prefix search");
+        assertTrue(prefixSearch(tree, "vampire").isEmpty(), "Expected empty set for missing keyword");
     }
 
-    static void testTreeRebuildAfterDeletion() {
-        Map<String, MoviePicker.Movie> map = new HashMap<>();
-        TreeMap<String, Set<String>> tree = new TreeMap<>();
-
+    @Test
+    void testTreeRebuildAfterDeletion() {
         MoviePicker.Movie elf = new MoviePicker.Movie(
                 "Elf", "Comedy", "Lighthearted / Laugh", "Christmas / Holiday", 2003, 8, "Buddy the elf");
         map.put("elf", elf);
         indexHelper(tree, elf.title, elf.genre, elf.mood, elf.seasonTag, elf.notes);
 
-        assert prefixSearch(tree, "buddy").contains("elf") : "Expected 'elf' before delete";
+        assertTrue(prefixSearch(tree, "buddy").contains("elf"), "Expected 'elf' before delete");
 
         // Simulate deletion + rebuildKeywordTree()
         map.remove("elf");
@@ -62,11 +63,11 @@ public class MoviePickerTest {
             indexHelper(tree, m.title, m.genre, m.mood, m.seasonTag, m.notes);
         }
 
-        assert prefixSearch(tree, "buddy").isEmpty() : "Stale keyword remained in TreeMap after delete";
-        System.out.println("[PASS] TreeMap synchronization after movie removal");
+        assertTrue(prefixSearch(tree, "buddy").isEmpty(), "Stale keyword remained in TreeMap after delete");
     }
 
-    static void testSortingAndTieBreakers() {
+    @Test
+    void testSortingAndTieBreakers() {
         List<MoviePicker.Movie> list = new ArrayList<>(List.of(
                 new MoviePicker.Movie("Elf", "Comedy", "Lighthearted / Laugh", "Christmas / Holiday", 2003, 8, ""),
                 new MoviePicker.Movie("10 Things", "Rom-Com", "Romantic / Cozy", "Any Time of Year", 1999, 8, ""),
@@ -78,13 +79,13 @@ public class MoviePickerTest {
             return Integer.compare(b.year, a.year);
         });
 
-        assert list.get(0).title.equals("Home Alone") : "Highest rating (9) should be first";
-        assert list.get(1).title.equals("Elf") : "Tie-breaker should pick newer movie (2003 vs 1999)";
-        assert list.get(2).title.equals("10 Things") : "Older tied movie should be last";
-        System.out.println("[PASS] Rating + release year tie-breaker sort");
+        assertEquals("Home Alone", list.get(0).title, "Highest rating (9) should be first");
+        assertEquals("Elf", list.get(1).title, "Tie-breaker should pick newer movie (2003 vs 1999)");
+        assertEquals("10 Things", list.get(2).title, "Older tied movie should be last");
     }
 
-    static void testWizardFilteringAndEmptyMatch() {
+    @Test
+    void testWizardFilteringAndEmptyMatch() {
         List<MoviePicker.Movie> catalog = List.of(
                 new MoviePicker.Movie("Elf", "Comedy", "Lighthearted / Laugh", "Christmas / Holiday", 2003, 8, ""),
                 new MoviePicker.Movie("Home Alone", "Comedy", "Lighthearted / Laugh", "Christmas / Holiday", 1990, 9, ""),
@@ -93,13 +94,12 @@ public class MoviePickerTest {
 
         // Valid Christmas Comedy query
         List<MoviePicker.Movie> christmasComedies = filter(catalog, "Lighthearted / Laugh", "Comedy", "Christmas / Holiday", 8);
-        assert christmasComedies.size() == 2 : "Expected 2 Christmas comedies";
-        assert christmasComedies.get(0).title.equals("Home Alone") : "Expected Home Alone as top pick";
+        assertEquals(2, christmasComedies.size(), "Expected 2 Christmas comedies");
+        assertEquals("Home Alone", christmasComedies.get(0).title, "Expected Home Alone as top pick");
 
         // Impossible Horror + Christmas query
         List<MoviePicker.Movie> none = filter(catalog, "Thrilling / Scary", "Horror", "Christmas / Holiday", 7);
-        assert none.isEmpty() : "Expected 0 matches for Christmas Horror";
-        System.out.println("[PASS] Multi-step filtering & empty match handling");
+        assertTrue(none.isEmpty(), "Expected 0 matches for Christmas Horror");
     }
 
     // --- Helpers mirroring MoviePicker's exact logic ---
