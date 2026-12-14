@@ -7,7 +7,7 @@ import java.util.List;
 import javax.swing.*;
 import javax.swing.table.*;
 
-public class MovieSelector {
+public class MoviePicker{
     static class Movie {
         String title, genre, mood, seasonTag, notes;
         int year, rating;
@@ -43,7 +43,7 @@ public class MovieSelector {
     private final List<String> visibleKeys = new ArrayList<>();
     private final JFrame frame = new JFrame("Smart Movie Selector");
 
-    public MovieSelector() {
+    public MoviePicker() {
         load();
         if (movieMap.isEmpty()) {
             seedDefaultMovies();
@@ -381,6 +381,6 @@ public class MovieSelector {
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(MovieSelector::new);
+        SwingUtilities.invokeLater(MoviePicker::new);
     }
 }
